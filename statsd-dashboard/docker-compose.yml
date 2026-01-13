@@ -1,0 +1,71 @@
+services:
+  flask-app:
+    build: .
+    ports:
+      - "5005:5005"
+    depends_on:
+      - statsd-exporter
+    restart: unless-stopped
+
+  statsd-exporter:
+    image: prom/statsd-exporter:latest
+    ports:
+      - "9102:9102"  # Prometheus metrics
+      - "9125:9125/udp"  # StatsD UDP
+    volumes:
+      - ./statsd/mapping.yml:/tmp/mapping.yml
+    command:
+      - '--statsd.mapping-config=/tmp/mapping.yml'
+      - '--statsd.listen-udp=:9125'
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+
+  # Traffic generator to create metrics
+  load-generator:
+    image: curlimages/curl:latest
+    depends_on:
+      - flask-app
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        sleep 10
+        while true; do
+          curl -s http://flask-app:5005/ > /dev/null
+          curl -s http://flask-app:5005/api/fast > /dev/null
+          curl -s http://flask-app:5005/api/slow > /dev/null
+          curl -s http://flask-app:5005/api/error > /dev/null
+          curl -s http://flask-app:5005/api/critical > /dev/null
+          sleep 1
+        done
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:

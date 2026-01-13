@@ -1,0 +1,31 @@
+mappings:
+  # Request count by endpoint and status
+  - match: "flask.request.*.*.count"
+    name: "flask_request_count"
+    labels:
+      endpoint: "$1"
+      status: "$2"
+
+  # Request latency by endpoint
+  - match: "flask.request.*.latency"
+    name: "flask_request_latency_seconds"
+    labels:
+      endpoint: "$1"
+    timer_type: histogram
+    buckets: [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+
+  # Total request count
+  - match: "flask.request.total.count"
+    name: "flask_request_total"
+    labels: {}
+
+  # Error count
+  - match: "flask.request.errors.count"
+    name: "flask_request_errors_total"
+    labels: {}
+
+  # Overall latency
+  - match: "flask.request.latency"
+    name: "flask_http_request_latency_seconds"
+    timer_type: histogram
+    buckets: [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
